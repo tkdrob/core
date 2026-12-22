@@ -25,7 +25,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_WIRELESS_ONLY, DOMAIN
+from .const import CONF_WIRELESS_ONLY, CONTEXT_CHANNELS, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,13 +65,15 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
     async def _async_update_data(self) -> RouterData:
         """Read the state of the router."""
         previous = self.data_or_none
+        contexts = set(self.async_contexts())
         try:
             data = await self.client.get_data(
+                # Entities only exist after the first update
+                include_channels=not previous or CONTEXT_CHANNELS in contexts,
                 include_wired=not self.config_entry.options.get(
                     CONF_WIRELESS_ONLY, False
                 ),
-                # Entities only exist after the first update
-                traffic_interfaces=set(self.async_contexts()) if previous else None,
+                traffic_interfaces=contexts - {CONTEXT_CHANNELS} if previous else None,
             )
         except DdWrtAuthenticationError as err:
             raise ConfigEntryAuthFailed(

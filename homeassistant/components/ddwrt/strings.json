@@ -100,6 +100,9 @@
       "hardware_voltage": {
         "name": "{sensor} voltage"
       },
+      "interface_channel": {
+        "name": "{interface} channel"
+      },
       "interface_clients": {
         "name": "{interface} clients",
         "unit_of_measurement": "[%key:component::ddwrt::entity::sensor::clients::unit_of_measurement%]"

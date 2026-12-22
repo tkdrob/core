@@ -39,7 +39,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_CLIENT_SENSORS
+from .const import CONF_CLIENT_SENSORS, CONTEXT_CHANNELS
 from .coordinator import DdWrtConfigEntry, DdWrtCoordinator
 from .entity import DdWrtClientEntity, DdWrtEntity
 
@@ -58,7 +58,8 @@ class DdWrtSensorEntityDescription(SensorEntityDescription):
 class DdWrtInterfaceSensorEntityDescription(SensorEntityDescription):
     """Description of a sensor of a network interface."""
 
-    supported_fn: Callable[[Interface], bool] = lambda _: True
+    context: str | None = None
+    supported_fn: Callable[[RouterData, Interface], bool] = lambda data, interface: True
     uses_traffic: bool = False
     value_fn: Callable[[RouterData, str], StateType]
 
@@ -239,10 +240,19 @@ INTERFACE_SENSORS = (
         translation_key="interface_clients",
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
-        supported_fn=lambda interface: interface.kind is InterfaceKind.WIRELESS,
+        supported_fn=lambda data, interface: interface.kind is InterfaceKind.WIRELESS,
         value_fn=lambda data, ifname: sum(
             client.interface == ifname for client in data.clients.values()
         ),
+    ),
+    DdWrtInterfaceSensorEntityDescription(
+        key="channel",
+        translation_key="interface_channel",
+        context=CONTEXT_CHANNELS,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        supported_fn=lambda data, interface: interface.ifname in data.channels,
+        value_fn=lambda data, ifname: data.channels.get(ifname),
     ),
 )
 
@@ -353,7 +363,7 @@ async def async_setup_entry(
         )
         for interface in data.info.interfaces
         for description in INTERFACE_SENSORS
-        if description.supported_fn(interface)
+        if description.supported_fn(data, interface)
     )
     entities.extend(
         DdWrtHardwareSensor(coordinator, sensor) for sensor in data.system.sensors
@@ -408,8 +418,10 @@ class DdWrtInterfaceSensor(DdWrtEntity, SensorEntity):
         super().__init__(
             coordinator,
             description,
-            # The coordinator only reads the traffic of interfaces with enabled entities
-            context=interface.ifname if description.uses_traffic else None,
+            # The coordinator only reads what enabled entities need
+            context=interface.ifname
+            if description.uses_traffic
+            else description.context,
             key=f"{interface.ifname}_{description.key}",
         )
         self._attr_translation_placeholders = {"interface": name}

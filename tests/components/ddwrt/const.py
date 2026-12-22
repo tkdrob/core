@@ -63,6 +63,7 @@ INFO = RouterInfo(
 )
 
 DATA = RouterData(
+    channels={"wlan0": 36},
     clients={
         PHONE_MAC: Client(
             download=2_000_000,

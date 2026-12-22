@@ -49,7 +49,11 @@ async def test_missing_values(
     """Test values which the router stops to report."""
     await setup_integration(hass, mock_config_entry)
     mock_client.get_data.return_value = replace(
-        DATA, system=SystemStatus(), traffic={}, wan=WanStatus(protocol="dhcp")
+        DATA,
+        channels={},
+        system=SystemStatus(),
+        traffic={},
+        wan=WanStatus(protocol="dhcp"),
     )
     freezer.tick(SCAN_INTERVAL)
     async_fire_time_changed(hass)
@@ -60,6 +64,31 @@ async def test_missing_values(
         for entity_id in hass.states.async_entity_ids(SENSOR_DOMAIN)
         if hass.states.get(entity_id).state != STATE_UNKNOWN
     } == {"sensor.attic_clients", "sensor.attic_home_clients"}
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_channel(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test a channel which is selected by the router can be unknown."""
+    entity_id = "sensor.attic_home_channel"
+    await setup_integration(hass, mock_config_entry)
+    assert hass.states.get(entity_id).state == "36"
+
+    mock_client.get_data.return_value = replace(DATA, channels={"wlan0": None})
+    freezer.tick(SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    mock_client.get_data.assert_called_with(
+        include_channels=True,
+        include_wired=True,
+        traffic_interfaces={"br0", "eth0", "wlan0"},
+    )
+    assert hass.states.get(entity_id).state == STATE_UNKNOWN
 
 
 async def test_shared_ssid(

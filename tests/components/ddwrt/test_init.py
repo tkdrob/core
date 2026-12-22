@@ -130,14 +130,14 @@ async def test_only_used_interfaces_are_polled(
     """Test the router is not asked for the traffic of disabled entities."""
     await setup_integration(hass, mock_config_entry)
     mock_client.get_data.assert_called_once_with(
-        include_wired=True, traffic_interfaces=None
+        include_channels=True, include_wired=True, traffic_interfaces=None
     )
 
     freezer.tick(SCAN_INTERVAL)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     mock_client.get_data.assert_called_with(
-        include_wired=True, traffic_interfaces={"eth0"}
+        include_channels=False, include_wired=True, traffic_interfaces={"eth0"}
     )
 
 

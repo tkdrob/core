@@ -18,6 +18,9 @@
       "fan_speed": {
         "default": "mdi:fan"
       },
+      "interface_channel": {
+        "default": "mdi:access-point"
+      },
       "interface_clients": {
         "default": "mdi:wifi"
       },

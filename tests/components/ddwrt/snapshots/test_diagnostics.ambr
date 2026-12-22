@@ -3,6 +3,7 @@
   dict({
     'data': dict({
       'channels': dict({
+        'wlan0': 36,
       }),
       'clients': list([
         dict({
