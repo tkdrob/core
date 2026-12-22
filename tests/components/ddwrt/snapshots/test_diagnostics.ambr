@@ -1,0 +1,143 @@
+# serializer version: 1
+# name: test_diagnostics
+  dict({
+    'data': dict({
+      'clients': list([
+        dict({
+          'download': 2000000,
+          'hostname': '**REDACTED**',
+          'interface': 'wlan0',
+          'ip_address': '**REDACTED**',
+          'mac': '**REDACTED**',
+          'rx_rate': 780.0,
+          'signal': -52,
+          'tx_rate': 866.7,
+          'upload': 1000000,
+          'wireless': True,
+        }),
+        dict({
+          'download': None,
+          'hostname': '**REDACTED**',
+          'interface': 'br0',
+          'ip_address': '**REDACTED**',
+          'mac': '**REDACTED**',
+          'rx_rate': None,
+          'signal': None,
+          'tx_rate': None,
+          'upload': None,
+          'wireless': False,
+        }),
+        dict({
+          'download': None,
+          'hostname': None,
+          'interface': 'wlan0',
+          'ip_address': None,
+          'mac': '**REDACTED**',
+          'rx_rate': None,
+          'signal': None,
+          'tx_rate': None,
+          'upload': None,
+          'wireless': True,
+        }),
+      ]),
+      'info': dict({
+        'firmware_version': 'DD-WRT v3.0-r58819 std (12/04/24)',
+        'interfaces': list([
+          dict({
+            'ifname': 'br0',
+            'kind': 'lan',
+            'name': 'LAN',
+          }),
+          dict({
+            'ifname': 'eth0',
+            'kind': 'wan',
+            'name': 'WAN',
+          }),
+          dict({
+            'ifname': 'wlan0',
+            'kind': 'wireless',
+            'name': 'wlan0',
+          }),
+        ]),
+        'mac': '**REDACTED**',
+        'model': 'Netgear R7800',
+        'name': 'Attic',
+        'sensor_labels': dict({
+          'cpu_temp0': 'CPU',
+        }),
+      }),
+      'system': dict({
+        'connections': 142,
+        'load': list([
+          0.1,
+          0.25,
+          0.5,
+        ]),
+        'memory_usage': 25.0,
+        'nvram_usage': 31.2,
+        'sensors': list([
+          dict({
+            'key': 'cpu_temp0',
+            'label': 'CPU',
+            'unit': '°C',
+            'value': 52.1,
+          }),
+          dict({
+            'key': 'cpu_temp1',
+            'label': 'FAN',
+            'unit': 'rpm',
+            'value': 2400,
+          }),
+          dict({
+            'key': 'voltage',
+            'label': None,
+            'unit': 'V',
+            'value': 3.3,
+          }),
+        ]),
+        'uptime': dict({
+          '__type': "<class 'datetime.timedelta'>",
+          'total_seconds': 273900.0,
+        }),
+      }),
+      'traffic': dict({
+        'br0': dict({
+          'received': 1000000000,
+          'sent': 2000000000,
+        }),
+        'eth0': dict({
+          'received': 5000000000,
+          'sent': 500000000,
+        }),
+        'wlan0': dict({
+          'received': 3000000000,
+          'sent': 4000000000,
+        }),
+      }),
+      'wan': dict({
+        'gateway': '**REDACTED**',
+        'ip_address': '**REDACTED**',
+        'ipv6_address': '**REDACTED**',
+        'protocol': 'dhcp',
+        'speed_test': dict({
+          'download': 480.5,
+          'latency': 9.8,
+          'upload': 41.2,
+        }),
+        'uptime': dict({
+          '__type': "<class 'datetime.timedelta'>",
+          'total_seconds': 172800.0,
+        }),
+      }),
+    }),
+    'entry': dict({
+      'host': '**REDACTED**',
+      'password': '**REDACTED**',
+      'ssl': False,
+      'username': '**REDACTED**',
+      'verify_ssl': True,
+    }),
+    'options': dict({
+    }),
+  })
+# ---
