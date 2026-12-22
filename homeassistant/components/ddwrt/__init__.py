@@ -2,6 +2,7 @@
 
 from aioddwrt import DdWrtClient
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -11,11 +12,14 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .coordinator import DdWrtConfigEntry, DdWrtCoordinator
 
-PLATFORMS: list[Platform] = []
+PLATFORMS = [
+    Platform.DEVICE_TRACKER,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DdWrtConfigEntry) -> None:
@@ -40,3 +44,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: DdWrtConfigEntry) -> Non
 async def async_unload_entry(hass: HomeAssistant, entry: DdWrtConfigEntry) -> None:
     """Unload a config entry."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: DdWrtConfigEntry, device_entry: dr.AnyDeviceEntry
+) -> bool:
+    """Allow removing the device of a client which is not connected."""
+    if not isinstance(device_entry, dr.DeviceEntry):
+        return False
+    macs = {
+        mac
+        for connection_type, mac in device_entry.connections
+        if connection_type == dr.CONNECTION_NETWORK_MAC
+    }
+    if entry.state is not ConfigEntryState.LOADED:
+        return True
+    coordinator = entry.runtime_data
+    if macs & coordinator.data.clients.keys():
+        return False
+    coordinator.async_forget_clients(macs)
+    return True

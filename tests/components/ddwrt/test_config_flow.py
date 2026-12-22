@@ -7,12 +7,14 @@ from aioddwrt import DdWrtAuthenticationError, DdWrtConnectionError, DdWrtRespon
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from homeassistant.components.ddwrt.const import DOMAIN
+from homeassistant.components.ddwrt.const import CONF_WIRELESS_ONLY, DOMAIN
+from homeassistant.components.device_tracker import CONF_CONSIDER_HOME
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
+from . import setup_integration
 from .const import INFO, ROUTER_MAC, USER_INPUT
 
 pytestmark = pytest.mark.usefixtures("mock_setup_entry")
@@ -208,3 +210,24 @@ async def test_wrong_router(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "wrong_router"
     assert mock_config_entry.data == USER_INPUT
+
+
+@pytest.mark.usefixtures("mock_client")
+async def test_options_flow(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test the options."""
+    await setup_integration(hass, mock_config_entry)
+
+    result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_CONSIDER_HOME: 60, CONF_WIRELESS_ONLY: True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_config_entry.options == {
+        CONF_CONSIDER_HOME: 60,
+        CONF_WIRELESS_ONLY: True,
+    }

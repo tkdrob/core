@@ -1,17 +1,16 @@
-"""Support for DD-WRT routers."""
+"""Device trackers for the DD-WRT integration."""
 
-from http import HTTPStatus
 import logging
-import re
 from typing import override
 
+from aioddwrt import Client, DdWrtClient, DdWrtError
 import probatio
-import requests
 
 from homeassistant.components.device_tracker import (
     DOMAIN as DEVICE_TRACKER_DOMAIN,
     PLATFORM_SCHEMA as DEVICE_TRACKER_PLATFORM_SCHEMA,
     DeviceScanner,
+    ScannerEntity,
 )
 from homeassistant.const import (
     CONF_HOST,
@@ -20,154 +19,167 @@ from homeassistant.const import (
     CONF_USERNAME,
     CONF_VERIFY_SSL,
 )
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import ConfigType
+
+from .const import CONF_WIRELESS_ONLY, DOMAIN
+from .coordinator import DdWrtConfigEntry, DdWrtCoordinator
+from .entity import DdWrtClientEntity
 
 _LOGGER = logging.getLogger(__name__)
 
-_DDWRT_DATA_REGEX = re.compile(r"\{(\w+)::([^\}]*)\}")
-_MAC_REGEX = re.compile(r"(([0-9A-Fa-f]{1,2}\:){5}[0-9A-Fa-f]{1,2})")
-
-DEFAULT_SSL = False
-DEFAULT_VERIFY_SSL = True
-CONF_WIRELESS_ONLY = "wireless_only"
-DEFAULT_WIRELESS_ONLY = True
+PARALLEL_UPDATES = 0
 
 PLATFORM_SCHEMA = DEVICE_TRACKER_PLATFORM_SCHEMA.extend(
     {
         probatio.Required(CONF_HOST): cv.string,
         probatio.Required(probatio.Secret(CONF_PASSWORD)): cv.string,
         probatio.Required(CONF_USERNAME): cv.string,
-        probatio.Optional(CONF_SSL, default=DEFAULT_SSL): cv.boolean,
-        probatio.Optional(CONF_VERIFY_SSL, default=DEFAULT_VERIFY_SSL): cv.boolean,
-        probatio.Optional(
-            CONF_WIRELESS_ONLY, default=DEFAULT_WIRELESS_ONLY
-        ): cv.boolean,
+        probatio.Optional(CONF_SSL, default=False): cv.boolean,
+        probatio.Optional(CONF_VERIFY_SSL, default=True): cv.boolean,
+        probatio.Optional(CONF_WIRELESS_ONLY, default=True): cv.boolean,
     }
 )
 
 
-def get_scanner(hass: HomeAssistant, config: ConfigType) -> DdWrtDeviceScanner | None:
-    """Validate the configuration and return a DD-WRT scanner."""
-    try:
-        return DdWrtDeviceScanner(config[DEVICE_TRACKER_DOMAIN])
-    except ConnectionError:
-        return None
+async def async_get_scanner(
+    hass: HomeAssistant, config: ConfigType
+) -> DdWrtDeviceScanner | None:
+    """Return a scanner for the deprecated YAML configuration."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        "deprecated_yaml_device_tracker",
+        breaks_in_ha_version="2027.5.0",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="deprecated_yaml_device_tracker",
+    )
+    scanner = DdWrtDeviceScanner(hass, config[DEVICE_TRACKER_DOMAIN])
+    return scanner if await scanner.async_update() else None
 
 
 class DdWrtDeviceScanner(DeviceScanner):
-    """Class which queries a wireless router running DD-WRT firmware."""
+    """Scanner for the deprecated YAML configuration."""
 
-    def __init__(self, config):
-        """Initialize the DD-WRT scanner."""
-        self.protocol = "https" if config[CONF_SSL] else "http"
-        self.verify_ssl = config[CONF_VERIFY_SSL]
-        self.host = config[CONF_HOST]
-        self.username = config[CONF_USERNAME]
-        self.password = config[CONF_PASSWORD]
-        self.wireless_only = config[CONF_WIRELESS_ONLY]
+    def __init__(self, hass: HomeAssistant, config: ConfigType) -> None:
+        """Initialize the scanner."""
+        self._client = DdWrtClient(
+            async_get_clientsession(hass, verify_ssl=config[CONF_VERIFY_SSL]),
+            config[CONF_HOST],
+            config[CONF_USERNAME],
+            config[CONF_PASSWORD],
+            ssl=config[CONF_SSL],
+        )
+        self._clients: dict[str, Client] = {}
+        self._include_wired = not config[CONF_WIRELESS_ONLY]
 
-        self.last_results = {}
-        self.mac2name = {}
-
-        # Test the router is accessible
-        url = f"{self.protocol}://{self.host}/Status_Wireless.live.asp"
-        if not self.get_ddwrt_data(url):
-            raise ConnectionError("Cannot connect to DD-Wrt router")
-
-    @override
-    def scan_devices(self):
-        """Scan for new devices and return a list with found device IDs."""
-        self._update_info()
-
-        return self.last_results
-
-    @override
-    def get_device_name(self, device):
-        """Return the name of the given device or None if we don't know."""
-        # If not initialised and not already scanned and not found.
-        if device not in self.mac2name:
-            url = f"{self.protocol}://{self.host}/Status_Lan.live.asp"
-
-            if not (data := self.get_ddwrt_data(url)):
-                return None
-
-            if not (dhcp_leases := data.get("dhcp_leases")):
-                return None
-
-            # Remove leading and trailing quotes and spaces
-            cleaned_str = dhcp_leases.replace('"', "").replace("'", "").replace(" ", "")
-            elements = cleaned_str.split(",")
-            num_clients = int(len(elements) / 5)
-            self.mac2name = {}
-            for idx in range(num_clients):
-                # The data is a single array
-                # every 5 elements represents one host, the MAC
-                # is the third element and the name is the first.
-                mac_index = (idx * 5) + 2
-                if mac_index < len(elements):
-                    mac = elements[mac_index]
-                    self.mac2name[mac] = elements[idx * 5]
-
-        return self.mac2name.get(device)
-
-    def _update_info(self):
-        """Ensure the information from the DD-WRT router is up to date.
-
-        Return boolean if scanning successful.
-        """
-        _LOGGER.debug("Checking ARP")
-
-        endpoint = "Wireless" if self.wireless_only else "Lan"
-        url = f"{self.protocol}://{self.host}/Status_{endpoint}.live.asp"
-
-        if not (data := self.get_ddwrt_data(url)):
+    async def async_update(self) -> bool:
+        """Read the connected clients and return whether it succeeded."""
+        try:
+            self._clients = await self._client.get_clients(
+                include_wired=self._include_wired
+            )
+        except DdWrtError as err:
+            _LOGGER.error("Unable to read clients from DD-WRT router: %s", err)
             return False
-
-        self.last_results = []
-
-        if self.wireless_only:
-            active_clients = data.get("active_wireless")
-        else:
-            active_clients = data.get("arp_table")
-        if not active_clients:
-            return False
-
-        # The DD-WRT UI uses its own data format and then
-        # regex's out values so this is done here too
-        # Remove leading and trailing single quotes.
-        clean_str = active_clients.strip().strip("'")
-        elements = clean_str.split("','")
-
-        self.last_results.extend(item for item in elements if _MAC_REGEX.match(item))
-
         return True
 
-    def get_ddwrt_data(self, url):
-        """Retrieve data from DD-WRT and return parsed result."""
-        try:
-            response = requests.get(
-                url,
-                auth=(self.username, self.password),
-                timeout=4,
-                verify=self.verify_ssl,
-            )
-        except requests.exceptions.Timeout:
-            _LOGGER.exception("Connection to the router timed out")
-            return None
-        if response.status_code == HTTPStatus.OK:
-            return _parse_ddwrt_response(response.text)
-        if response.status_code == HTTPStatus.UNAUTHORIZED:
-            # Authentication error
-            _LOGGER.exception(
-                "Failed to authenticate, check your username and password"
-            )
-            return None
-        _LOGGER.error("Invalid response from DD-WRT: %s", response)
-        return None
+    @override
+    async def async_scan_devices(self) -> list[str]:
+        """Return the MAC addresses of the connected clients."""
+        await self.async_update()
+        return list(self._clients)
+
+    @override
+    async def async_get_device_name(self, device: str) -> str | None:
+        """Return the name of a client."""
+        client = self._clients.get(device)
+        return client.hostname if client else None
 
 
-def _parse_ddwrt_response(data_str):
-    """Parse the DD-WRT data format."""
-    return dict(_DDWRT_DATA_REGEX.findall(data_str))
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: DdWrtConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the device trackers."""
+    coordinator = entry.runtime_data
+
+    for entity_entry in er.async_entries_for_config_entry(
+        er.async_get(hass), entry.entry_id
+    ):
+        if entity_entry.domain == DEVICE_TRACKER_DOMAIN:
+            mac = entity_entry.unique_id.removeprefix(f"{entry.unique_id}_")
+            coordinator.known_clients.setdefault(mac, Client(mac=mac))
+
+    @callback
+    def async_update_clients() -> None:
+        """Add new clients and rename the devices of renamed clients."""
+        # Done here because disabled entities do not listen to the coordinator
+        device_registry = dr.async_get(hass)
+        for mac, client in coordinator.data.clients.items():
+            if (
+                client.hostname
+                and (
+                    device := device_registry.async_get_device_by_connection(
+                        (dr.CONNECTION_NETWORK_MAC, mac), entry.entry_id
+                    )
+                )
+                and device.name != client.hostname
+            ):
+                device_registry.async_update_device(device.id, name=client.hostname)
+        new = {
+            (mac, DEVICE_TRACKER_DOMAIN) for mac in coordinator.known_clients
+        } - coordinator.tracked_entities
+        coordinator.tracked_entities |= new
+        async_add_entities(DdWrtScannerEntity(coordinator, mac) for mac, _ in new)
+
+    async_update_clients()
+    entry.async_on_unload(coordinator.async_add_listener(async_update_clients))
+
+
+class DdWrtScannerEntity(DdWrtClientEntity, ScannerEntity):
+    """Device tracker of a client."""
+
+    _attr_name = None
+
+    def __init__(self, coordinator: DdWrtCoordinator, mac: str) -> None:
+        """Initialize the device tracker."""
+        super().__init__(coordinator, mac)
+        self._attr_mac_address = mac
+        self._attr_unique_id = f"{coordinator.data.info.mac}_{mac}"
+        self._async_update_attrs()
+
+    @callback
+    def _async_update_attrs(self) -> None:
+        """Update the attributes from the last known state of the client."""
+        self._attr_hostname = self.client.hostname
+        self._attr_ip_address = self.client.ip_address
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        """Handle updated data from the coordinator."""
+        self._async_update_attrs()
+        super()._handle_coordinator_update()
+
+    @property
+    @override
+    def is_connected(self) -> bool:
+        """Return whether the client is connected."""
+        return self.coordinator.async_is_connected(self._mac)
+
+    @property
+    @override
+    def unique_id(self) -> str | None:
+        """Return the unique ID, which allows a client to be on several routers."""
+        return self._attr_unique_id

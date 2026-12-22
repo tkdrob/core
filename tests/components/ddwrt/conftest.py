@@ -1,6 +1,7 @@
 """Fixtures for the DD-WRT tests."""
 
 from collections.abc import Generator
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -13,11 +14,18 @@ from .const import DATA, INFO, ROUTER_MAC, USER_INPUT
 
 
 @pytest.fixture
-def mock_config_entry() -> MockConfigEntry:
+def options() -> dict[str, Any]:
+    """Return the options of the config entry."""
+    return {}
+
+
+@pytest.fixture
+def mock_config_entry(options: dict[str, Any]) -> MockConfigEntry:
     """Return a config entry."""
     return MockConfigEntry(
         data=USER_INPUT,
         domain=DOMAIN,
+        options=options,
         title="Attic",
         unique_id=ROUTER_MAC,
     )
@@ -32,6 +40,10 @@ def mock_client() -> Generator[MagicMock]:
         ) as mock_client_class,
         patch(
             "homeassistant.components.ddwrt.config_flow.DdWrtClient",
+            new=mock_client_class,
+        ),
+        patch(
+            "homeassistant.components.ddwrt.device_tracker.DdWrtClient",
             new=mock_client_class,
         ),
     ):

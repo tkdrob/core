@@ -1,17 +1,24 @@
 """Tests for the setup of the DD-WRT integration."""
 
 from dataclasses import replace
+from datetime import timedelta
 from unittest.mock import MagicMock
 
 from aioddwrt import DdWrtAuthenticationError, DdWrtConnectionError, DdWrtError
+from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.typing import WebSocketGenerator
 
+from homeassistant.components.ddwrt import async_remove_config_entry_device
+from homeassistant.components.ddwrt.coordinator import SCAN_INTERVAL
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.setup import async_setup_component
 
 from . import setup_integration
-from .const import DATA, INFO
+from .const import DATA, INFO, PHONE_MAC
 
 
 @pytest.mark.usefixtures("mock_client")
@@ -60,3 +67,72 @@ async def test_setup_wrong_router(
     )
     await setup_integration(hass, mock_config_entry)
     assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_no_polling_with_rejected_credentials(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test failed logins are not repeated, since the router blocks the client."""
+    await setup_integration(hass, mock_config_entry)
+    mock_client.get_data.side_effect = DdWrtAuthenticationError
+
+    for _ in range(3):
+        freezer.tick(SCAN_INTERVAL + timedelta(seconds=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+
+    assert mock_client.get_data.call_count == 2
+    assert len(hass.config_entries.flow.async_progress()) == 1
+
+
+async def test_remove_devices(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    freezer: FrozenDateTimeFactory,
+    hass_ws_client: WebSocketGenerator,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test only the devices of disconnected clients can be removed."""
+    assert await async_setup_component(hass, "config", {})
+    await setup_integration(hass, mock_config_entry)
+    entry_id = mock_config_entry.entry_id
+    client = await hass_ws_client(hass)
+
+    def get_device(mac: str) -> dr.DeviceEntry | None:
+        return device_registry.async_get_device_by_connection(
+            (dr.CONNECTION_NETWORK_MAC, mac), entry_id
+        )
+
+    response = await client.remove_device(get_device(PHONE_MAC).id)
+    assert not response["success"]
+
+    mock_client.get_data.return_value = replace(DATA, clients={})
+    freezer.tick(SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    response = await client.remove_device(get_device(PHONE_MAC).id)
+    assert response["success"]
+    assert get_device(PHONE_MAC) is None
+
+    mock_client.get_data.return_value = DATA
+    freezer.tick(SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert get_device(PHONE_MAC) is not None
+
+    await hass.config_entries.async_unload(entry_id)
+    response = await client.remove_device(get_device(PHONE_MAC).id)
+    assert response["success"]
+
+
+async def test_child_devices_can_not_be_removed(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test child devices, which this integration does not create, are kept."""
+    assert not await async_remove_config_entry_device(
+        hass, mock_config_entry, MagicMock(spec=dr.ChildDeviceEntry)
+    )

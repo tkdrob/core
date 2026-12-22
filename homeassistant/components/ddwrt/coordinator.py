@@ -1,17 +1,28 @@
 """Coordinator for the DD-WRT integration."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import override
 
-from aioddwrt import DdWrtAuthenticationError, DdWrtClient, DdWrtError, RouterData
+from aioddwrt import (
+    Client,
+    DdWrtAuthenticationError,
+    DdWrtClient,
+    DdWrtError,
+    RouterData,
+)
 
+from homeassistant.components.device_tracker import (
+    CONF_CONSIDER_HOME,
+    DEFAULT_CONSIDER_HOME,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_WIRELESS_ONLY, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,12 +48,25 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
             update_interval=SCAN_INTERVAL,
         )
         self.client = client
+        self.known_clients: dict[str, Client] = {}
+        self.tracked_entities: set[tuple[str, str]] = set()
+        self._consider_home = timedelta(
+            seconds=entry.options.get(
+                CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME.total_seconds()
+            )
+        )
+        self._last_seen: dict[str, datetime] = {}
 
     @override
     async def _async_update_data(self) -> RouterData:
         """Read the state of the router."""
         try:
-            data = await self.client.get_data(traffic_interfaces=())
+            data = await self.client.get_data(
+                include_wired=not self.config_entry.options.get(
+                    CONF_WIRELESS_ONLY, False
+                ),
+                traffic_interfaces=(),
+            )
         except DdWrtAuthenticationError as err:
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="invalid_auth"
@@ -56,4 +80,24 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
                 translation_domain=DOMAIN, translation_key="wrong_router"
             )
 
+        self.known_clients.update(data.clients)
+        self._last_seen.update(dict.fromkeys(data.clients, dt_util.utcnow()))
         return data
+
+    @callback
+    def async_is_connected(self, mac: str) -> bool:
+        """Return whether a client is connected, or was until recently."""
+        return mac in self.data.clients or (
+            (last_seen := self._last_seen.get(mac)) is not None
+            and dt_util.utcnow() - last_seen < self._consider_home
+        )
+
+    @callback
+    def async_forget_clients(self, macs: set[str]) -> None:
+        """Forget clients, so they are added again when they reconnect."""
+        for mac in macs:
+            self.known_clients.pop(mac, None)
+            self._last_seen.pop(mac, None)
+        self.tracked_entities = {
+            entity for entity in self.tracked_entities if entity[0] not in macs
+        }

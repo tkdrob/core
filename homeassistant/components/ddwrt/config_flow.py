@@ -7,23 +7,37 @@ from typing import Any, override
 from aioddwrt import DdWrtAuthenticationError, DdWrtClient, DdWrtError, RouterInfo
 import probatio
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.components.device_tracker import (
+    CONF_CONSIDER_HOME,
+    DEFAULT_CONSIDER_HOME,
+)
+from homeassistant.config_entries import (
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
     CONF_SSL,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
+    UnitOfTime,
 )
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 
-from .const import DOMAIN
+from .const import CONF_WIRELESS_ONLY, DOMAIN
+from .coordinator import DdWrtConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -49,9 +63,35 @@ USER_SCHEMA = probatio.Schema(
     }
 )
 
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(
+            CONF_CONSIDER_HOME, default=int(DEFAULT_CONSIDER_HOME.total_seconds())
+        ): probatio.All(
+            NumberSelector(
+                NumberSelectorConfig(
+                    max=900,
+                    min=0,
+                    mode=NumberSelectorMode.BOX,
+                    unit_of_measurement=UnitOfTime.SECONDS,
+                )
+            ),
+            probatio.Coerce(int),
+        ),
+        probatio.Required(CONF_WIRELESS_ONLY, default=False): BooleanSelector(),
+    }
+)
+
 
 class DdWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for DD-WRT."""
+
+    @staticmethod
+    @callback
+    @override
+    def async_get_options_flow(config_entry: DdWrtConfigEntry) -> DdWrtOptionsFlow:
+        """Return the options flow."""
+        return DdWrtOptionsFlow()
 
     async def _async_get_info(
         self, data: Mapping[str, Any], errors: dict[str, str]
@@ -143,4 +183,21 @@ class DdWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                 {CONF_USERNAME: (user_input or entry.data)[CONF_USERNAME]},
             ),
             errors=errors,
+        )
+
+
+class DdWrtOptionsFlow(OptionsFlowWithReload):
+    """Handle the options of a router."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Handle the options."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, self.config_entry.options
+            ),
         )

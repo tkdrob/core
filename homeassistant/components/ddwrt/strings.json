@@ -66,5 +66,25 @@
     "wrong_router": {
       "message": "The configured host is now used by a different router. Reconfigure the integration with the new address of the router."
     }
+  },
+  "issues": {
+    "deprecated_yaml_device_tracker": {
+      "description": "Setting up the DD-WRT device tracker with YAML is deprecated and will stop working in Home Assistant 2027.5. The DD-WRT integration can now be set up in the user interface, where it also provides sensors and buttons.\n\nTo switch to it:\n\n1. Remove the `ddwrt` platform from the `device_tracker` section of your `configuration.yaml`.\n2. Remove the devices it tracked from `known_devices.yaml`. Keep the entries of other device trackers.\n3. Restart Home Assistant. The old device trackers keep their entity IDs until this restart.\n4. Add the DD-WRT integration in the user interface.\n5. Enable the device trackers you want to use, as new ones are disabled by default.\n6. If needed, change the entity IDs of the new device trackers to the ones your automations and dashboards use.",
+      "title": "The DD-WRT device tracker YAML configuration is being removed"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "consider_home": "Consider home",
+          "wireless_only": "Only track wireless clients"
+        },
+        "data_description": {
+          "consider_home": "How long a client stays home after it was last seen. This avoids short absences of phones which save power.",
+          "wireless_only": "Ignores clients which are only known from the ARP table. It can take a while until the router removes a disconnected wired client from it."
+        }
+      }
+    }
   }
 }
