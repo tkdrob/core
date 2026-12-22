@@ -26,5 +26,5 @@ async def test_diagnostics(
     )
     assert diagnostics == snapshot
     text = str(diagnostics)
-    for secret in (ROUTER_MAC, PHONE_MAC, "secret", "203.0.113", "phone"):
+    for secret in (ROUTER_MAC, PHONE_MAC, "secret", "203.0.113", "phone", "Home"):
         assert secret not in text

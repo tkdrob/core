@@ -249,7 +249,7 @@ aiocentriconnect==0.2.3
 aiocomelit==3.0.3
 
 # homeassistant.components.ddwrt
-aioddwrt==0.1.0
+aioddwrt==0.2.0
 
 # homeassistant.components.dhcp
 aiodhcpwatcher==1.2.7

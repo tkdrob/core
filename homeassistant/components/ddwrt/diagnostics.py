@@ -18,6 +18,7 @@ TO_REDACT = {
     "ip_address",
     "ipv6_address",
     "mac",
+    "ssid",
 }
 
 
@@ -28,6 +29,8 @@ async def async_get_config_entry_diagnostics(
     data = asdict(entry.runtime_data.data)
     # The keys are MAC addresses
     data["clients"] = list(data["clients"].values())
+    # Only lists are redacted, but not tuples
+    data["info"]["interfaces"] = list(data["info"]["interfaces"])
     return async_redact_data(
         {"data": data, "entry": dict(entry.data), "options": dict(entry.options)},
         TO_REDACT,

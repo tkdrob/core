@@ -2,6 +2,8 @@
 # name: test_diagnostics
   dict({
     'data': dict({
+      'channels': dict({
+      }),
       'clients': list([
         dict({
           'download': 2000000,
@@ -46,17 +48,23 @@
           dict({
             'ifname': 'br0',
             'kind': 'lan',
+            'mac': None,
             'name': 'LAN',
+            'ssid': None,
           }),
           dict({
             'ifname': 'eth0',
             'kind': 'wan',
+            'mac': None,
             'name': 'WAN',
+            'ssid': None,
           }),
           dict({
             'ifname': 'wlan0',
             'kind': 'wireless',
+            'mac': '**REDACTED**',
             'name': 'wlan0',
+            'ssid': '**REDACTED**',
           }),
         ]),
         'mac': '**REDACTED**',

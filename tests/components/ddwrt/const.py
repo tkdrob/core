@@ -42,7 +42,13 @@ INFO = RouterInfo(
     interfaces=(
         Interface(ifname="br0", kind=InterfaceKind.LAN, name="LAN"),
         Interface(ifname="eth0", kind=InterfaceKind.WAN, name="WAN"),
-        Interface(ifname="wlan0", kind=InterfaceKind.WIRELESS, name="wlan0"),
+        Interface(
+            ifname="wlan0",
+            kind=InterfaceKind.WIRELESS,
+            mac="a0:b1:c2:d3:e4:f6",
+            name="wlan0",
+            ssid="Home",
+        ),
     ),
     mac=ROUTER_MAC,
     model="Netgear R7800",
