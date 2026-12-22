@@ -61,11 +61,22 @@
       "wan_connected": {
         "name": "WAN"
       }
+    },
+    "button": {
+      "renew_dhcp_lease": {
+        "name": "Renew WAN DHCP lease"
+      },
+      "speed_test": {
+        "name": "Start speed test"
+      }
     }
   },
   "exceptions": {
     "cannot_connect": {
       "message": "Unable to read data from the router."
+    },
+    "command_failed": {
+      "message": "Unable to send the command to the router."
     },
     "invalid_auth": {
       "message": "The router rejected the credentials."

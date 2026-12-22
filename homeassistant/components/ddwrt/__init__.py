@@ -19,6 +19,7 @@ from .coordinator import DdWrtConfigEntry, DdWrtCoordinator
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
     Platform.DEVICE_TRACKER,
 ]
 

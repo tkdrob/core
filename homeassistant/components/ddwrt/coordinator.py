@@ -1,5 +1,6 @@
 """Coordinator for the DD-WRT integration."""
 
+from collections.abc import Awaitable
 from datetime import datetime, timedelta
 import logging
 from typing import override
@@ -18,7 +19,7 @@ from homeassistant.components.device_tracker import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -116,3 +117,17 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
         self.tracked_entities = {
             entity for entity in self.tracked_entities if entity[0] not in macs
         }
+
+    async def async_send_command(self, command: Awaitable[None]) -> None:
+        """Send a command to the router."""
+        try:
+            await command
+        except DdWrtAuthenticationError as err:
+            self.config_entry.async_start_reauth(self.hass)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="invalid_auth"
+            ) from err
+        except DdWrtError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="command_failed"
+            ) from err

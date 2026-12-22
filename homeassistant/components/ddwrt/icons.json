@@ -1,0 +1,12 @@
+{
+  "entity": {
+    "button": {
+      "renew_dhcp_lease": {
+        "default": "mdi:ip-network"
+      },
+      "speed_test": {
+        "default": "mdi:speedometer"
+      }
+    }
+  }
+}
