@@ -6,8 +6,11 @@
     "presence_location.network_presence"
   ],
   "codeowners": [],
+  "config_flow": true,
   "connectivity": ["network"],
   "documentation": "https://www.home-assistant.io/integrations/ddwrt",
+  "integration_type": "hub",
   "iot_class": "local_polling",
-  "quality_scale": "legacy"
+  "loggers": ["aioddwrt"],
+  "requirements": ["aioddwrt==0.1.0"]
 }

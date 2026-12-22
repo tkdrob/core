@@ -164,6 +164,7 @@ FLOWS = {
         "daikin_infrared",
         "data_grand_lyon",
         "datadog",
+        "ddwrt",
         "deako",
         "deconz",
         "decora_wifi",
