@@ -7,7 +7,11 @@ from aioddwrt import DdWrtAuthenticationError, DdWrtConnectionError, DdWrtRespon
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from homeassistant.components.ddwrt.const import CONF_WIRELESS_ONLY, DOMAIN
+from homeassistant.components.ddwrt.const import (
+    CONF_CLIENT_SENSORS,
+    CONF_WIRELESS_ONLY,
+    DOMAIN,
+)
 from homeassistant.components.device_tracker import CONF_CONSIDER_HOME
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
@@ -228,6 +232,7 @@ async def test_options_flow(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert mock_config_entry.options == {
+        CONF_CLIENT_SENSORS: False,
         CONF_CONSIDER_HOME: 60,
         CONF_WIRELESS_ONLY: True,
     }

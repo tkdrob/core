@@ -69,6 +69,86 @@
       "speed_test": {
         "name": "Start speed test"
       }
+    },
+    "sensor": {
+      "clients": {
+        "name": "Clients",
+        "unit_of_measurement": "clients"
+      },
+      "connections": {
+        "name": "Active connections",
+        "unit_of_measurement": "connections"
+      },
+      "downlink_rate": {
+        "name": "Downlink rate"
+      },
+      "download": {
+        "name": "Downloaded"
+      },
+      "fan_speed": {
+        "name": "Fan speed"
+      },
+      "hardware_current": {
+        "name": "{sensor} current"
+      },
+      "hardware_power": {
+        "name": "{sensor} power"
+      },
+      "hardware_temperature": {
+        "name": "{sensor} temperature"
+      },
+      "hardware_voltage": {
+        "name": "{sensor} voltage"
+      },
+      "interface_clients": {
+        "name": "{interface} clients",
+        "unit_of_measurement": "[%key:component::ddwrt::entity::sensor::clients::unit_of_measurement%]"
+      },
+      "interface_received": {
+        "name": "{interface} received"
+      },
+      "interface_sent": {
+        "name": "{interface} sent"
+      },
+      "load_15m": {
+        "name": "Average load (15 min)"
+      },
+      "load_1m": {
+        "name": "Average load (1 min)"
+      },
+      "load_5m": {
+        "name": "Average load (5 min)"
+      },
+      "memory_usage": {
+        "name": "Memory usage"
+      },
+      "nvram_usage": {
+        "name": "NVRAM usage"
+      },
+      "speed_test_download": {
+        "name": "Speed test download"
+      },
+      "speed_test_latency": {
+        "name": "Speed test latency"
+      },
+      "speed_test_upload": {
+        "name": "Speed test upload"
+      },
+      "uplink_rate": {
+        "name": "Uplink rate"
+      },
+      "upload": {
+        "name": "Uploaded"
+      },
+      "wan_ip_address": {
+        "name": "WAN IP address"
+      },
+      "wan_ipv6_address": {
+        "name": "WAN IPv6 address"
+      },
+      "wan_uptime": {
+        "name": "WAN uptime"
+      }
     }
   },
   "exceptions": {
@@ -95,10 +175,12 @@
     "step": {
       "init": {
         "data": {
+          "client_sensors": "Create sensors for clients",
           "consider_home": "Consider home",
           "wireless_only": "Only track wireless clients"
         },
         "data_description": {
+          "client_sensors": "Adds the signal strength, link rates and traffic of every connected client, if the router provides them.",
           "consider_home": "How long a client stays home after it was last seen. This avoids short absences of phones which save power.",
           "wireless_only": "Ignores clients which are only known from the ARP table. It can take a while until the router removes a disconnected wired client from it."
         }

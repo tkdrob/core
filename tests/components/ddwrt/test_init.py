@@ -121,6 +121,26 @@ async def test_update_error_and_recovery(
     assert hass.states.get("binary_sensor.attic_wan").state == STATE_ON
 
 
+async def test_only_used_interfaces_are_polled(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test the router is not asked for the traffic of disabled entities."""
+    await setup_integration(hass, mock_config_entry)
+    mock_client.get_data.assert_called_once_with(
+        include_wired=True, traffic_interfaces=None
+    )
+
+    freezer.tick(SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    mock_client.get_data.assert_called_with(
+        include_wired=True, traffic_interfaces={"eth0"}
+    )
+
+
 async def test_firmware_update(
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,

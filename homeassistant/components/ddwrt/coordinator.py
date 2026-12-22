@@ -68,7 +68,8 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
                 include_wired=not self.config_entry.options.get(
                     CONF_WIRELESS_ONLY, False
                 ),
-                traffic_interfaces=(),
+                # Entities only exist after the first update
+                traffic_interfaces=set(self.async_contexts()) if previous else None,
             )
         except DdWrtAuthenticationError as err:
             raise ConfigEntryAuthFailed(

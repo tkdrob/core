@@ -1,5 +1,7 @@
 """Base entities for the DD-WRT integration."""
 
+from typing import Any
+
 from aioddwrt import Client
 
 from homeassistant.helpers import device_registry as dr
@@ -17,13 +19,18 @@ class DdWrtEntity(CoordinatorEntity[DdWrtCoordinator]):
     _attr_has_entity_name = True
 
     def __init__(
-        self, coordinator: DdWrtCoordinator, description: EntityDescription
+        self,
+        coordinator: DdWrtCoordinator,
+        description: EntityDescription,
+        *,
+        context: Any = None,
+        key: str | None = None,
     ) -> None:
         """Initialize the entity."""
-        super().__init__(coordinator)
+        super().__init__(coordinator, context)
         self.entity_description = description
         info = coordinator.data.info
-        self._attr_unique_id = f"{info.mac}_{description.key}"
+        self._attr_unique_id = f"{info.mac}_{key or description.key}"
         self._attr_device_info = DeviceInfo(
             configuration_url=str(coordinator.client.base_url),
             connections={(dr.CONNECTION_NETWORK_MAC, info.mac)},

@@ -7,6 +7,47 @@
       "speed_test": {
         "default": "mdi:speedometer"
       }
+    },
+    "sensor": {
+      "clients": {
+        "default": "mdi:devices"
+      },
+      "connections": {
+        "default": "mdi:lan-connect"
+      },
+      "fan_speed": {
+        "default": "mdi:fan"
+      },
+      "interface_clients": {
+        "default": "mdi:wifi"
+      },
+      "interface_received": {
+        "default": "mdi:download-network"
+      },
+      "interface_sent": {
+        "default": "mdi:upload-network"
+      },
+      "load_15m": {
+        "default": "mdi:chip"
+      },
+      "load_1m": {
+        "default": "mdi:chip"
+      },
+      "load_5m": {
+        "default": "mdi:chip"
+      },
+      "memory_usage": {
+        "default": "mdi:memory"
+      },
+      "nvram_usage": {
+        "default": "mdi:harddisk"
+      },
+      "wan_ip_address": {
+        "default": "mdi:ip"
+      },
+      "wan_ipv6_address": {
+        "default": "mdi:ip"
+      }
     }
   }
 }

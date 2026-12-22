@@ -36,7 +36,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .const import CONF_WIRELESS_ONLY, DOMAIN
+from .const import CONF_CLIENT_SENSORS, CONF_WIRELESS_ONLY, DOMAIN
 from .coordinator import DdWrtConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,6 +79,7 @@ OPTIONS_SCHEMA = probatio.Schema(
             probatio.Coerce(int),
         ),
         probatio.Required(CONF_WIRELESS_ONLY, default=False): BooleanSelector(),
+        probatio.Required(CONF_CLIENT_SENSORS, default=False): BooleanSelector(),
     }
 )
 
