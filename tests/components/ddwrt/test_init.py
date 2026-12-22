@@ -9,26 +9,37 @@ from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.typing import WebSocketGenerator
+from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.ddwrt import async_remove_config_entry_device
+from homeassistant.components.ddwrt.const import DOMAIN
 from homeassistant.components.ddwrt.coordinator import SCAN_INTERVAL
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
 
 from . import setup_integration
-from .const import DATA, INFO, PHONE_MAC
+from .const import DATA, INFO, PHONE_MAC, ROUTER_MAC
 
 
 @pytest.mark.usefixtures("mock_client")
 async def test_setup_and_unload(
     hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
     mock_config_entry: MockConfigEntry,
+    snapshot: SnapshotAssertion,
 ) -> None:
     """Test the config entry can be loaded and unloaded."""
     await setup_integration(hass, mock_config_entry)
     assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert (
+        device_registry.async_get_device_by_identifier(
+            (DOMAIN, ROUTER_MAC), mock_config_entry.entry_id
+        )
+        == snapshot
+    )
 
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
     assert mock_config_entry.state is ConfigEntryState.NOT_LOADED
@@ -88,6 +99,53 @@ async def test_no_polling_with_rejected_credentials(
     assert len(hass.config_entries.flow.async_progress()) == 1
 
 
+async def test_update_error_and_recovery(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test entities are unavailable while the router is unreachable."""
+    await setup_integration(hass, mock_config_entry)
+
+    mock_client.get_data.side_effect = DdWrtConnectionError
+    freezer.tick(SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.attic_wan").state == STATE_UNAVAILABLE
+
+    mock_client.get_data.side_effect = None
+    freezer.tick(SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.attic_wan").state == STATE_ON
+
+
+async def test_firmware_update(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    freezer: FrozenDateTimeFactory,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test the device shows new firmware without a reload."""
+    await setup_integration(hass, mock_config_entry)
+    mock_client.get_data.return_value = replace(
+        DATA, info=replace(INFO, firmware_version="DD-WRT v3.0-r60000 std (01/02/26)")
+    )
+
+    freezer.tick(SCAN_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert (
+        device_registry.async_get_device_by_identifier(
+            (DOMAIN, ROUTER_MAC), mock_config_entry.entry_id
+        ).sw_version
+        == "DD-WRT v3.0-r60000 std (01/02/26)"
+    )
+
+
 async def test_remove_devices(
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,
@@ -107,8 +165,9 @@ async def test_remove_devices(
             (dr.CONNECTION_NETWORK_MAC, mac), entry_id
         )
 
-    response = await client.remove_device(get_device(PHONE_MAC).id)
-    assert not response["success"]
+    for mac in (ROUTER_MAC, PHONE_MAC):
+        response = await client.remove_device(get_device(mac).id)
+        assert not response["success"]
 
     mock_client.get_data.return_value = replace(DATA, clients={})
     freezer.tick(SCAN_INTERVAL)

@@ -19,6 +19,7 @@ from homeassistant.components.device_tracker import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -60,6 +61,7 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
     @override
     async def _async_update_data(self) -> RouterData:
         """Read the state of the router."""
+        previous = self.data_or_none
         try:
             data = await self.client.get_data(
                 include_wired=not self.config_entry.options.get(
@@ -82,7 +84,20 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
 
         self.known_clients.update(data.clients)
         self._last_seen.update(dict.fromkeys(data.clients, dt_util.utcnow()))
+        if previous and previous.info.firmware_version != data.info.firmware_version:
+            self._async_update_firmware_version(data)
         return data
+
+    @callback
+    def _async_update_firmware_version(self, data: RouterData) -> None:
+        """Show the firmware version which was installed while running."""
+        device_registry = dr.async_get(self.hass)
+        if device := device_registry.async_get_device_by_identifier(
+            (DOMAIN, data.info.mac), self.config_entry.entry_id
+        ):
+            device_registry.async_update_device(
+                device.id, sw_version=data.info.firmware_version
+            )
 
     @callback
     def async_is_connected(self, mac: str) -> bool:

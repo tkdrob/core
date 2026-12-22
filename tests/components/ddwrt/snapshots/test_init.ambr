@@ -1,0 +1,35 @@
+# serializer version: 1
+# name: test_setup_and_unload
+  DeviceRegistryEntrySnapshot({
+    'area_id': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'configuration_url': 'http://192.168.1.1',
+    'connections': set({
+      tuple(
+        'mac',
+        'a0:b1:c2:d3:e4:f5',
+      ),
+    }),
+    'disabled_by': None,
+    'entry_type': None,
+    'hw_version': None,
+    'id': <ANY>,
+    'identifiers': set({
+      tuple(
+        'ddwrt',
+        'a0:b1:c2:d3:e4:f5',
+      ),
+    }),
+    'labels': set({
+    }),
+    'manufacturer': 'DD-WRT',
+    'model': 'Netgear R7800',
+    'model_id': None,
+    'name': 'Attic',
+    'name_by_user': None,
+    'serial_number': None,
+    'sw_version': 'DD-WRT v3.0-r58819 std (12/04/24)',
+    'via_device_id': None,
+  })
+# ---

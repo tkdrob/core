@@ -18,6 +18,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .coordinator import DdWrtConfigEntry, DdWrtCoordinator
 
 PLATFORMS = [
+    Platform.BINARY_SENSOR,
     Platform.DEVICE_TRACKER,
 ]
 
@@ -57,6 +58,8 @@ async def async_remove_config_entry_device(
         for connection_type, mac in device_entry.connections
         if connection_type == dr.CONNECTION_NETWORK_MAC
     }
+    if entry.unique_id in macs:
+        return False
     if entry.state is not ConfigEntryState.LOADED:
         return True
     coordinator = entry.runtime_data

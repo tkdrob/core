@@ -4,9 +4,35 @@ from aioddwrt import Client
 
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .const import DOMAIN
 from .coordinator import DdWrtCoordinator
+
+
+class DdWrtEntity(CoordinatorEntity[DdWrtCoordinator]):
+    """Entity of the router."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self, coordinator: DdWrtCoordinator, description: EntityDescription
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        info = coordinator.data.info
+        self._attr_unique_id = f"{info.mac}_{description.key}"
+        self._attr_device_info = DeviceInfo(
+            configuration_url=str(coordinator.client.base_url),
+            connections={(dr.CONNECTION_NETWORK_MAC, info.mac)},
+            identifiers={(DOMAIN, info.mac)},
+            manufacturer="DD-WRT",
+            model=info.model,
+            name=info.name or "DD-WRT",
+            sw_version=info.firmware_version,
+        )
 
 
 class DdWrtClientEntity(CoordinatorEntity[DdWrtCoordinator]):

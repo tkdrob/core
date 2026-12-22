@@ -56,6 +56,13 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "wan_connected": {
+        "name": "WAN"
+      }
+    }
+  },
   "exceptions": {
     "cannot_connect": {
       "message": "Unable to read data from the router."
