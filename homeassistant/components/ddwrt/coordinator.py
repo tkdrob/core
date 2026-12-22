@@ -6,6 +6,7 @@ import logging
 from typing import override
 
 from aioddwrt import (
+    AccessRule,
     Client,
     DdWrtAuthenticationError,
     DdWrtClient,
@@ -28,6 +29,7 @@ from .const import CONF_WIRELESS_ONLY, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
+ACCESS_RULE_SCAN_INTERVAL = timedelta(minutes=5)
 SCAN_INTERVAL = timedelta(seconds=30)
 
 type DdWrtConfigEntry = ConfigEntry[DdWrtCoordinator]
@@ -119,10 +121,10 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
             entity for entity in self.tracked_entities if entity[0] not in macs
         }
 
-    async def async_send_command(self, command: Awaitable[None]) -> None:
-        """Send a command to the router."""
+    async def async_send_command[_T](self, command: Awaitable[_T]) -> _T:
+        """Send a command to the router and return its result."""
         try:
-            await command
+            return await command
         except DdWrtAuthenticationError as err:
             self.config_entry.async_start_reauth(self.hass)
             raise HomeAssistantError(
@@ -131,4 +133,38 @@ class DdWrtCoordinator(DataUpdateCoordinator[RouterData]):
         except DdWrtError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="command_failed"
+            ) from err
+
+
+class DdWrtAccessRuleCoordinator(DataUpdateCoordinator[dict[int, AccessRule]]):
+    """Coordinator which polls the access rules of a DD-WRT router.
+
+    Every rule takes a request, so this is done less often and only if it is needed.
+    """
+
+    config_entry: DdWrtConfigEntry
+
+    def __init__(self, hass: HomeAssistant, router: DdWrtCoordinator) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=router.config_entry,
+            name=f"{router.name} access rules",
+            update_interval=ACCESS_RULE_SCAN_INTERVAL,
+        )
+        self.router = router
+
+    @override
+    async def _async_update_data(self) -> dict[int, AccessRule]:
+        """Read the access rules."""
+        try:
+            return await self.router.client.get_access_rules()
+        except DdWrtAuthenticationError as err:
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="invalid_auth"
+            ) from err
+        except DdWrtError as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="cannot_connect"
             ) from err

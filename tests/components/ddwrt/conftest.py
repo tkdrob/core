@@ -10,7 +10,7 @@ from yarl import URL
 
 from homeassistant.components.ddwrt.const import DOMAIN
 
-from .const import DATA, INFO, ROUTER_MAC, USER_INPUT
+from .const import ACCESS_RULES, DATA, INFO, ROUTER_MAC, USER_INPUT
 
 
 @pytest.fixture
@@ -49,6 +49,7 @@ def mock_client() -> Generator[MagicMock]:
     ):
         client = mock_client_class.return_value
         client.base_url = URL("http://192.168.1.1")
+        client.get_access_rules.return_value = ACCESS_RULES
         client.get_clients.return_value = DATA.clients
         client.get_data.return_value = DATA
         client.get_info.return_value = INFO

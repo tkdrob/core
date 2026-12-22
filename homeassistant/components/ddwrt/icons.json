@@ -48,6 +48,14 @@
       "wan_ipv6_address": {
         "default": "mdi:ip"
       }
+    },
+    "switch": {
+      "access_rule": {
+        "default": "mdi:web-off",
+        "state": {
+          "off": "mdi:web"
+        }
+      }
     }
   },
   "services": {

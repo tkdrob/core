@@ -149,6 +149,11 @@
       "wan_uptime": {
         "name": "WAN uptime"
       }
+    },
+    "switch": {
+      "access_rule": {
+        "name": "Access rule {rule}"
+      }
     }
   },
   "exceptions": {

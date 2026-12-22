@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 from aioddwrt import (
+    AccessRule,
     Client,
     HardwareSensor,
     Interface,
@@ -35,6 +36,11 @@ USER_INPUT = {
     CONF_SSL: False,
     CONF_USERNAME: "root",
     CONF_VERIFY_SSL: True,
+}
+
+ACCESS_RULES = {
+    1: AccessRule(enabled=True, name="Bedtime", rule_id=1),
+    3: AccessRule(enabled=False, name="Homework", rule_id=3),
 }
 
 INFO = RouterInfo(
