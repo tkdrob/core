@@ -1,5 +1,6 @@
 """Sensors for the DD-WRT integration."""
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -314,6 +315,23 @@ HARDWARE_SENSOR_TYPES: dict[SensorUnit, tuple[SensorDeviceClass | None, str]] = 
 }
 
 
+def _interface_names(interfaces: tuple[Interface, ...]) -> dict[str, str]:
+    """Return the names of the interfaces, which are the SSIDs of wireless ones.
+
+    Interfaces which share an SSID, like the radios of a router often do, also get the
+    name of the interface.
+    """
+    ssids = Counter(interface.ssid for interface in interfaces)
+    return {
+        interface.ifname: interface.name
+        if interface.ssid is None
+        else interface.ssid
+        if ssids[interface.ssid] == 1
+        else f"{interface.ssid} ({interface.name})"
+        for interface in interfaces
+    }
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: DdWrtConfigEntry,
@@ -328,8 +346,11 @@ async def async_setup_entry(
         for description in SENSORS
         if description.supported_fn(data)
     ]
+    names = _interface_names(data.info.interfaces)
     entities.extend(
-        DdWrtInterfaceSensor(coordinator, description, interface)
+        DdWrtInterfaceSensor(
+            coordinator, description, interface, names[interface.ifname]
+        )
         for interface in data.info.interfaces
         for description in INTERFACE_SENSORS
         if description.supported_fn(interface)
@@ -381,6 +402,7 @@ class DdWrtInterfaceSensor(DdWrtEntity, SensorEntity):
         coordinator: DdWrtCoordinator,
         description: DdWrtInterfaceSensorEntityDescription,
         interface: Interface,
+        name: str,
     ) -> None:
         """Initialize the sensor."""
         super().__init__(
@@ -390,7 +412,7 @@ class DdWrtInterfaceSensor(DdWrtEntity, SensorEntity):
             context=interface.ifname if description.uses_traffic else None,
             key=f"{interface.ifname}_{description.key}",
         )
-        self._attr_translation_placeholders = {"interface": interface.name}
+        self._attr_translation_placeholders = {"interface": name}
         self._ifname = interface.ifname
         if description.uses_traffic and interface.kind is not InterfaceKind.WAN:
             self._attr_entity_registry_enabled_default = False

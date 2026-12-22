@@ -59,7 +59,41 @@ async def test_missing_values(
         entity_id
         for entity_id in hass.states.async_entity_ids(SENSOR_DOMAIN)
         if hass.states.get(entity_id).state != STATE_UNKNOWN
-    } == {"sensor.attic_clients", "sensor.attic_wlan0_clients"}
+    } == {"sensor.attic_clients", "sensor.attic_home_clients"}
+
+
+async def test_shared_ssid(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test radios with the same SSID can be told apart."""
+    lan, wan, radio = DATA.info.interfaces
+    mock_client.get_data.return_value = replace(
+        DATA,
+        info=replace(
+            DATA.info,
+            interfaces=(
+                lan,
+                wan,
+                radio,
+                replace(radio, ifname="wlan1", name="wlan1"),
+                replace(radio, ifname="wlan0.1", name="wlan0.1", ssid="Guest"),
+                replace(radio, ifname="wlan1.1", name="wlan1.1", ssid=None),
+            ),
+        ),
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    assert {
+        state.name
+        for state in hass.states.async_all(SENSOR_DOMAIN)
+        if state.entity_id.endswith("_clients")
+    } == {
+        "Attic Clients",
+        "Attic Guest clients",
+        "Attic Home (wlan0) clients",
+        "Attic Home (wlan1) clients",
+        "Attic wlan1.1 clients",
+    }
 
 
 async def test_access_point(
