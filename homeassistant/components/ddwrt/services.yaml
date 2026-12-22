@@ -1,0 +1,9 @@
+wake_on_lan:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          entity:
+            integration: ddwrt
+            domain: device_tracker

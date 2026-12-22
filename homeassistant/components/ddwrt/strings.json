@@ -161,6 +161,9 @@
     "invalid_auth": {
       "message": "The router rejected the credentials."
     },
+    "not_a_client": {
+      "message": "Select a client of the router instead of the router itself."
+    },
     "wrong_router": {
       "message": "The configured host is now used by a different router. Reconfigure the integration with the new address of the router."
     }
@@ -185,6 +188,18 @@
           "wireless_only": "Ignores clients which are only known from the ARP table. It can take a while until the router removes a disconnected wired client from it."
         }
       }
+    }
+  },
+  "services": {
+    "wake_on_lan": {
+      "description": "Lets the router send a magic packet to wake up one of its clients. This also reaches clients which are not in the same network as Home Assistant.",
+      "fields": {
+        "device_id": {
+          "description": "The client to wake up.",
+          "name": "Client"
+        }
+      },
+      "name": "Wake up client"
     }
   }
 }

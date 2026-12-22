@@ -49,5 +49,10 @@
         "default": "mdi:ip"
       }
     }
+  },
+  "services": {
+    "wake_on_lan": {
+      "service": "mdi:lan-pending"
+    }
   }
 }
